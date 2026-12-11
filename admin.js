@@ -41,16 +41,18 @@ function storeAdminEmail(email) {
     }
 }
 
-// La autorización vive en firebase.rules: solo el correo del propietario puede
-// leer pedidos. Si Firestore permite una lectura mínima, la sesión es válida.
+// La autorización vive en firebase.rules: solo usuarios con role owner/admin
+// pueden leer pedidos. No se exponen correos en el código.
 async function verifyAdminAccess() {
-    if (!db) return false;
+    if (!db) return { ok: false, reason: "config" };
     try {
         await getDocs(query(collection(db, "orders"), limit(1)));
-        return true;
+        return { ok: true };
     } catch (error) {
         console.error(error);
-        return false;
+        const code = String((error && error.code) || "");
+        if (code.includes("permission-denied")) return { ok: false, reason: "permission" };
+        return { ok: false, reason: "network" };
     }
 }
 
@@ -76,7 +78,7 @@ function showAccessState() {
     byId("sendLoginLink").classList.remove("opacity-50", "cursor-not-allowed");
     byId("sendLoginLinkLabel").textContent = "Entrar";
     if (accessDeniedEmail) {
-        byId("loginMessage").textContent = "El correo " + accessDeniedEmail + " no tiene acceso a este panel.";
+        byId("loginMessage").textContent = "Esta cuenta no tiene acceso a este panel.";
     } else {
         byId("loginMessage").textContent = "Usa el correo y la contraseña creados en Firebase Authentication.";
     }
@@ -419,7 +421,8 @@ async function initialize() {
         db = getFirestore(app);
         onAuthStateChanged(auth, async user => {
             if (user && user.email) {
-                if (await verifyAdminAccess()) {
+                const access = await verifyAdminAccess();
+                if (access.ok) {
                     currentAdmin = user;
                     accessDeniedEmail = "";
                     showAccessState();
@@ -427,11 +430,17 @@ async function initialize() {
                     await Promise.all([loadCatalog(), loadOrders()]);
                     return;
                 }
-                accessDeniedEmail = user.email;
+                if (access.reason === "permission") {
+                    accessDeniedEmail = user.email;
+                    currentAdmin = null;
+                    showAccessState();
+                    showToast("Tu cuenta no tiene permiso para este panel.", false);
+                    await signOut(auth);
+                    return;
+                }
                 currentAdmin = null;
                 showAccessState();
-                showToast("Ese correo no tiene acceso a este panel.", false);
-                await signOut(auth);
+                showToast("No se pudo comprobar el acceso. Revisa tu conexión e intenta de nuevo.", false);
                 return;
             }
             currentAdmin = null;
