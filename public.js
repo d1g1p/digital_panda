@@ -1,6 +1,7 @@
-import { firebaseConfig, BUSINESS_WHATSAPP, SOCIAL_LINKS, CATALOG_DEFAULTS } from "./firebase-config.js";
+import { firebaseConfig, BUSINESS_WHATSAPP, SOCIAL_LINKS, APPCHECK_SITE_KEY, CATALOG_DEFAULTS } from "./firebase-config.js";
 import { escapeHtml, money, safeHttpUrl, setBusy, showToast, statusLabel } from "./shared.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 import { getFirestore, doc, getDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 let db = null;
@@ -261,6 +262,12 @@ async function initialize() {
     }
     try {
         const app = initializeApp(firebaseConfig);
+        if (APPCHECK_SITE_KEY && !APPCHECK_SITE_KEY.startsWith("REEMPLAZAR_")) {
+            initializeAppCheck(app, {
+                provider: new ReCaptchaV3Provider(APPCHECK_SITE_KEY),
+                isTokenAutoRefreshEnabled: true
+            });
+        }
         db = getFirestore(app);
         // Muestra los precios por defecto de inmediato; loadCatalog los actualiza después.
         renderQuoteOptions();

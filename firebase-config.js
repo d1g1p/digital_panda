@@ -14,6 +14,9 @@ export const firebaseConfig = {
 // Código de país incluido, sin el signo +.
 export const BUSINESS_WHATSAPP = "591XXXXXXXXX";
 
+// Clave de sitio reCAPTCHA v3 para Firebase App Check. Déjala vacía si aún no lo activas.
+export const APPCHECK_SITE_KEY = "REEMPLAZAR_APPCHECK_SITE_KEY";
+
 // Redes sociales. Si una URL queda vacía, su icono se oculta.
 export const SOCIAL_LINKS = {
     facebook: "REEMPLAZAR_FACEBOOK",

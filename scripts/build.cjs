@@ -21,10 +21,11 @@ const configFields = [
     ["BUSINESS_WHATSAPP", "591XXXXXXXXX"],
     ["SOCIAL_FACEBOOK", "REEMPLAZAR_FACEBOOK"],
     ["SOCIAL_INSTAGRAM", "REEMPLAZAR_INSTAGRAM"],
-    ["SOCIAL_TIKTOK", "REEMPLAZAR_TIKTOK"]
+    ["SOCIAL_TIKTOK", "REEMPLAZAR_TIKTOK"],
+    ["FIREBASE_APPCHECK_SITE_KEY", "REEMPLAZAR_APPCHECK_SITE_KEY"]
 ];
 
-const optionalFields = new Set(["SOCIAL_FACEBOOK", "SOCIAL_INSTAGRAM", "SOCIAL_TIKTOK"]);
+const optionalFields = new Set(["SOCIAL_FACEBOOK", "SOCIAL_INSTAGRAM", "SOCIAL_TIKTOK", "FIREBASE_APPCHECK_SITE_KEY"]);
 const missing = [];
 for (const [envName, fallback] of configFields) {
     const configuredValue = env[envName];

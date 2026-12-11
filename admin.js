@@ -1,6 +1,7 @@
-import { firebaseConfig, CATALOG_DEFAULTS } from "./firebase-config.js";
+import { firebaseConfig, APPCHECK_SITE_KEY, CATALOG_DEFAULTS } from "./firebase-config.js";
 import { escapeHtml, money, safeHttpUrl, setBusy, showToast, statusLabel } from "./shared.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, limit, query, setDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -240,7 +241,8 @@ function renderOrders() {
             '<label class="text-[10px] text-slate-400">Descuento %<input data-order-field="discount" type="number" min="0" max="80" value="' + Number(item.discount || 0) + '" class="block w-20 mt-1 bg-navy-950 border border-navy-700 rounded px-2 py-2 text-xs text-white"></label>' +
             '<label class="text-[10px] text-slate-400">Total Bs<input data-order-field="total" type="number" min="0" step="1" value="' + Number(item.total || 0) + '" class="block w-28 mt-1 bg-navy-950 border border-navy-700 rounded px-2 py-2 text-xs text-white"></label>' +
             '<label class="flex-1 min-w-48 text-[10px] text-slate-400">Enlace de prueba o entrega<input data-order-field="siteLink" type="url" value="' + escapeHtml(item.siteLink || "") + '" placeholder="https://..." class="block w-full mt-1 bg-navy-950 border border-navy-700 rounded px-2 py-2 text-xs text-white"></label>' +
-            '<button data-save-order="' + escapeHtml(item.code) + '" class="px-4 py-2 rounded-lg gradient-blue-bg text-white text-xs font-bold">Guardar cambios</button></div></div></article>';
+            '<div class="flex gap-2"><button data-save-order="' + escapeHtml(item.code) + '" class="px-4 py-2 rounded-lg gradient-blue-bg text-white text-xs font-bold">Guardar cambios</button>' +
+            '<button data-delete-order="' + escapeHtml(item.code) + '" class="px-4 py-2 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10 text-xs font-bold">Eliminar</button></div></div></div></article>';
     }).join("");
 }
 
@@ -305,6 +307,22 @@ async function saveOrderUpdate(code) {
         showToast("No se pudo actualizar el pedido.", false);
     } finally {
         setBusy(button, false);
+    }
+}
+
+async function deleteOrder(code) {
+    if (!currentAdmin || !db) return;
+    if (!window.confirm("¿Eliminar el pedido " + code + "? También se quitará su seguimiento público.")) return;
+    try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, "orders", code));
+        batch.delete(doc(db, "tracking", code));
+        await batch.commit();
+        showToast("Pedido eliminado.");
+        await loadOrders();
+    } catch (error) {
+        console.error(error);
+        showToast("No se pudo eliminar el pedido.", false);
     }
 }
 
@@ -399,6 +417,7 @@ async function initialize() {
         const remove = event.target.closest("[data-remove-kind]");
         const removeDuration = event.target.closest("[data-remove-duration]");
         const save = event.target.closest("[data-save-order]");
+        const removeOrder = event.target.closest("[data-delete-order]");
         if (remove) {
             catalog[remove.dataset.removeKind] = catalog[remove.dataset.removeKind].filter(item => item.id !== remove.dataset.removeId);
             renderCatalog();
@@ -408,6 +427,7 @@ async function initialize() {
             renderCatalog();
         }
         if (save) saveOrderUpdate(save.dataset.saveOrder);
+        if (removeOrder) deleteOrder(removeOrder.dataset.deleteOrder);
     });
 
     if (!configured) {
@@ -417,6 +437,12 @@ async function initialize() {
     }
     try {
         const app = initializeApp(firebaseConfig);
+        if (APPCHECK_SITE_KEY && !APPCHECK_SITE_KEY.startsWith("REEMPLAZAR_")) {
+            initializeAppCheck(app, {
+                provider: new ReCaptchaV3Provider(APPCHECK_SITE_KEY),
+                isTokenAutoRefreshEnabled: true
+            });
+        }
         auth = getAuth(app);
         db = getFirestore(app);
         onAuthStateChanged(auth, async user => {
